@@ -22,6 +22,9 @@ from pydantic import BaseModel, Field
 from .auth import requiere_admin, usuario_actual
 from .db import conexion, dict_cursor, esperar_bd, init_schema, sembrar_eventos
 from .simulacion import simular_partido
+from fastapi import FastAPI, status
+from fastapi.responses import JSONResponse
+
 
 SELECCIONES = {"local", "empate", "visita"}
 CUOTA_COL = {"local": "cuota_local", "empate": "cuota_empate", "visita": "cuota_visita"}
@@ -65,7 +68,23 @@ class ResolverRequest(BaseModel):
 #   - liveness: ¿el proceso está vivo? (respuesta simple).
 #   - readiness: ¿está listo para recibir tráfico? Debe verificar la BD.
 # Luego configurar livenessProbe/readinessProbe en el Deployment de EKS.
-
+#////////////////////////////////////////////////////////////////////
+@app.get("/livez")
+def liveness():
+    return {"status": "funcionando"}
+@app.get("/readyz")
+def readiness():
+    try:
+        with conexion() as conn:
+            with dict_cursor(conn) as cur:
+                cur.execute("SELECT 1")
+        return {"status": "listo"}
+    except Exception:
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "no esta listo"}
+        )
+#///////////////////////////////////////////////////////////////////////
 
 @app.get("/api/apuestas/eventos")
 def listar_eventos():
